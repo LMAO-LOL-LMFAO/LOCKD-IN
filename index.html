@@ -16,21 +16,18 @@
       <button id="theme-button" type="button">Dark mode</button>
     </header>
 
-<!-- this below is the code snippet for "what is pomodoro" -->
     <details class="about">
       <summary>What is Pomodoro?</summary>
       <p>
         The Pomodoro Technique is a
-        <a href="https://en.wikipedia.org/wiki/Time_management" target="_blank" rel="noopener">time management</a>
+        <a href="https://en.wikipedia.org/wiki/Time_management" target="_blank">time management</a>
         method developed by Francesco Cirillo in the late 1980s. It uses a
-        <a href="https://en.wikipedia.org/wiki/Kitchen_timer" target="_blank" rel="noopener">kitchen timer</a>
+        <a href="https://en.wikipedia.org/wiki/Kitchen_timer" target="_blank">kitchen timer</a>
         to break work into intervals, typically 25 minutes long, separated by short breaks.
         Each interval is called a pomodoro, from the Italian word for tomato, after the
-        tomato-shaped kitchen timer Cirillo used as a university student.
+        tomato-shaped kitchen timer Cirillo used as a university student. (Source: Wikipedia)
       </p>
-      <p class="about-source">Source: Wikipedia</p>
     </details>
-
 
     <section class="card">
       <div class="modes">
@@ -40,7 +37,7 @@
       </div>
 
       <div class="ring-wrap">
-        <svg class="ring" viewBox="0 0 220 220" aria-hidden="true">
+        <svg viewBox="0 0 220 220">
           <circle class="ring-track" cx="110" cy="110" r="96"></circle>
           <circle id="progress-ring" cx="110" cy="110" r="96"></circle>
         </svg>
@@ -51,20 +48,18 @@
       </div>
 
       <div class="controls">
-        <button id="start-button" type="button" class="primary-button">Start</button>
-        <button id="reset-button" type="button" class="secondary-button">Reset</button>
+        <button id="start-button" type="button">Start</button>
+        <button id="reset-button" type="button">Reset</button>
       </div>
-
-      <p id="session-count" class="session-count">0 focus sessions today</p>
+      <p id="session-count" class="session-count">Focus sessions today: 0</p>
       <p id="message" class="message"></p>
     </section>
 
     <section class="card">
       <div class="task-header">
         <h2>To-do</h2>
-        <p id="task-count">0 tasks left</p>
+        <p id="task-count">Tasks left: 0</p>
       </div>
-
       <div class="task-form">
         <input id="task-input" type="text" placeholder="Add a task" maxlength="80">
         <button id="add-button" type="button">Add</button>

@@ -1,526 +1,256 @@
-// Page elements. The script tag is at the bottom of the HTML,
-// so these elements already exist when this file runs.
-
+// ===== PAGE ELEMENTS =====
 const timeDisplay = document.getElementById("time-display");
 const modeLabel = document.getElementById("mode-label");
 const startButton = document.getElementById("start-button");
-const resetButton = document.getElementById("reset-button");
 const sessionCountText = document.getElementById("session-count");
 const messageBox = document.getElementById("message");
 const progressRing = document.getElementById("progress-ring");
+const modeButtons = document.querySelectorAll(".mode-button");
 const taskInput = document.getElementById("task-input");
-const addButton = document.getElementById("add-button");
 const taskList = document.getElementById("task-list");
 const taskCountText = document.getElementById("task-count");
 const taskError = document.getElementById("task-error");
 const themeButton = document.getElementById("theme-button");
 
-// ==============================
-// TIMER
-// ==============================
-
-// How long each mode lasts, in minutes.
+// ===== TIMER =====
 const MODES = {
   focus: { label: "Focus", minutes: 25 },
   short: { label: "Short Break", minutes: 5 },
   long: { label: "Long Break", minutes: 15 }
 };
-
-// The ring circle has radius 96. Circumference = 2 * pi * r.
-const RING_RADIUS = 96;
-const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
+const RING_LENGTH = 2 * Math.PI * 96; // length around the ring (radius 96)
 
 let mode = "focus";
-let totalTime = MODES.focus.minutes * 60;
-let timeLeft = totalTime;
-let endTime = 0;
-let timerId = null;
-let isRunning = false;
-let sessionCount = 0;
-let beepContext = null;
+let totalTime = MODES.focus.minutes * 60; // seconds in this mode
+let timeLeft = totalTime;                 // seconds still left
+let timerId = null;                       // null = timer stopped
+let sessionCount = 0;                     // focus sessions done today
+const audioContext = new AudioContext();  // used for the beep
 
-// Turns a number of seconds into text like "24:05".
-function formatTime(totalSeconds) {
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  let minuteText = String(minutes);
-  let secondText = String(seconds);
-
-  if (minutes < 10) {
-    minuteText = "0" + minuteText;
-  }
-  if (seconds < 10) {
-    secondText = "0" + secondText;
-  }
-
-  return minuteText + ":" + secondText;
+// Turns seconds into text like "05:09".
+function formatTime(seconds) {
+  const minutes = String(Math.floor(seconds / 60)).padStart(2, "0");
+  const secs = String(seconds % 60).padStart(2, "0");
+  return minutes + ":" + secs;
 }
 
-// Updates the big clock, the tab title, and the progress ring.
+// Updates the clock, the tab title and the progress ring.
 function updateDisplay() {
   const timeText = formatTime(timeLeft);
   timeDisplay.textContent = timeText;
   modeLabel.textContent = MODES[mode].label;
   document.title = timeText + " - " + MODES[mode].label;
-  updateRing();
-}
 
-// Shrinks the ring as time runs out.
-// A full ring uses dash offset 0. An empty ring uses the full circumference.
-function updateRing() {
+  // Offset 0 = full ring. Offset = RING_LENGTH = empty ring.
   const fractionLeft = timeLeft / totalTime;
   const offset = RING_LENGTH * (1 - fractionLeft);
   progressRing.style.strokeDasharray = RING_LENGTH;
   progressRing.style.strokeDashoffset = offset;
 }
 
-// Changes the Start button text to match the timer state.
-function updateStartButton() {
-  if (isRunning) {
-    startButton.textContent = "Pause";
-  } else {
-    startButton.textContent = "Start";
-  }
-}
-
-// Highlights the button for the current mode.
-function updateModeButtons() {
-  const buttons = document.querySelectorAll(".mode-button");
-
-  for (let i = 0; i < buttons.length; i++) {
-    if (buttons[i].getAttribute("data-mode") === mode) {
-      buttons[i].classList.add("active");
-    } else {
-      buttons[i].classList.remove("active");
-    }
-  }
-}
-
-// Writes the "sessions today" line.
-function updateSessionText() {
-  let word = "sessions";
-  if (sessionCount === 1) {
-    word = "session";
-  }
-  sessionCountText.textContent = sessionCount + " focus " + word + " today";
-}
-
-// Shows the banner that appears when a round finishes.
+// Shows a message. Empty text hides it.
 function showMessage(text) {
   messageBox.textContent = text;
-  messageBox.classList.add("show");
+  messageBox.classList.toggle("show", text !== ""); // add "show" if text, else remove
 }
 
-// Hides the finished-round banner.
-function hideMessage() {
-  messageBox.textContent = "";
-  messageBox.classList.remove("show");
-}
-
-// Plays two short tones with the browser's audio tools. No sound file is needed.
+// Plays one short quiet beep.
 function playBeep() {
-  if (!beepContext) {
-    beepContext = new AudioContext();
-  }
-
-  playTone(880, beepContext.currentTime, 0.15);
-  playTone(1175, beepContext.currentTime + 0.18, 0.22);
+  const oscillator = audioContext.createOscillator();
+  const volume = audioContext.createGain();
+  oscillator.frequency.value = 880; // pitch
+  volume.gain.value = 0.1;          // loudness
+  oscillator.connect(volume);
+  volume.connect(audioContext.destination);
+  oscillator.start();
+  oscillator.stop(audioContext.currentTime + 0.4);
 }
 
-// Plays one tone. playBeep() calls this twice.
-function playTone(frequency, startTime, length) {
-  const oscillator = beepContext.createOscillator();
-  const gain = beepContext.createGain();
-
-  oscillator.type = "sine";
-  oscillator.frequency.value = frequency;
-  gain.gain.value = 0.06;
-  oscillator.connect(gain);
-  gain.connect(beepContext.destination);
-  oscillator.start(startTime);
-  oscillator.stop(startTime + length);
-}
-
-// Creates the beep audio during a click, so the browser allows sound later.
-function prepareBeep() {
-  if (!beepContext) {
-    beepContext = new AudioContext();
-  }
-  if (beepContext.state === "suspended") {
-    beepContext.resume();
-  }
-}
-
-// Starts counting down, once per second.
-function startTimer() {
-  if (isRunning) {
-    return;
-  }
-
-  prepareBeep();
-  isRunning = true;
-  endTime = Date.now() + timeLeft * 1000;
-  timerId = setInterval(tick, 1000);
-  updateStartButton();
-  hideMessage();
-}
-
-// Stops the countdown but keeps the time that is left.
+// Stops the countdown but keeps the time left.
 function pauseTimer() {
-  isRunning = false;
   clearInterval(timerId);
   timerId = null;
-  updateStartButton();
+  startButton.textContent = "Start";
 }
 
-// Starts the timer, or pauses it if it is already running.
+// Start button: starts the timer, or pauses it if it is running.
 function toggleTimer() {
-  if (isRunning) {
-    pauseTimer();
+  if (timerId === null) {
+    audioContext.resume(); // browsers allow sound only after a click
+    timerId = setInterval(tick, 1000); // run tick() every second
+    startButton.textContent = "Pause";
+    showMessage("");
   } else {
-    startTimer();
+    pauseTimer();
   }
 }
 
-// Puts the current mode back to its full length.
-function resetTimer() {
-  pauseTimer();
-  timeLeft = totalTime;
-  hideMessage();
-  updateDisplay();
-}
-
-// Switches mode, stops the clock, and loads that mode's full time.
+// Loads a mode with its full time. Also used by the Reset button.
 function setMode(newMode) {
   pauseTimer();
   mode = newMode;
   totalTime = MODES[mode].minutes * 60;
   timeLeft = totalTime;
-  document.body.setAttribute("data-mode", mode);
-  updateModeButtons();
-  hideMessage();
-  updateDisplay();
-}
-
-// After Focus, take a long break every 4th session. Otherwise take a short break.
-// After either break, go back to Focus.
-function getNextMode() {
-  if (mode === "focus") {
-    if (sessionCount > 0 && sessionCount % 4 === 0) {
-      return "long";
-    }
-    return "short";
+  document.body.setAttribute("data-mode", mode); // CSS changes the colour
+  for (const button of modeButtons) {
+    // add "active" only to the button of the current mode
+    button.classList.toggle("active", button.getAttribute("data-mode") === mode);
   }
-  return "focus";
+  showMessage("");
+  updateDisplay();
 }
 
 // Called when the clock reaches zero.
 function finishTimer() {
-  pauseTimer();
   playBeep();
+  const finishedLabel = MODES[mode].label;
+  let nextMode = "focus"; // after a break, go back to focus
 
   if (mode === "focus") {
     sessionCount = sessionCount + 1;
-    saveSessions();
-    updateSessionText();
+    localStorage.setItem("lockdin-sessions", JSON.stringify({ date: new Date().toDateString(), count: sessionCount }));
+    sessionCountText.textContent = "Focus sessions today: " + sessionCount;
+    nextMode = "short";
+    if (sessionCount % 4 === 0) {
+      nextMode = "long"; // every 4th session earns a long break
+    }
   }
 
-  const finishedLabel = MODES[mode].label;
-  const nextMode = getNextMode();
   setMode(nextMode);
   showMessage(finishedLabel + " finished. Switched to " + MODES[nextMode].label + ".");
 }
 
 // Runs every second while the timer is going.
 function tick() {
-  timeLeft = Math.round((endTime - Date.now())/1000);
-
-  if (timeLeft <= 0) {
-    timeLeft = 0;
-    updateDisplay();
-    finishTimer();
-    return;
-  }
-
+  timeLeft = timeLeft - 1;
   updateDisplay();
+  if (timeLeft <= 0) {
+    finishTimer();
+  }
 }
 
-// ==============================
-// TASKS
-// ==============================
-
+// ===== TASKS =====
+// Each task is an object like { id: 123, text: "Study", done: false }
 let tasks = [];
-let justAddedId = null;
 
-// Adds a task from the input box. Empty text is ignored.
+function saveTasks() {
+  localStorage.setItem("lockdin-tasks", JSON.stringify(tasks)); // array -> text
+}
+
+// Adds a task from the input box. Empty text is not allowed.
 function addTask() {
-  const text = taskInput.value.trim();
-
+  const text = taskInput.value.trim(); // trim() removes spaces at both ends
   if (text === "") {
     taskError.textContent = "Please type a task first.";
-    taskInput.focus();
     return;
   }
-
-  const task = {
-    id: Date.now(),
-    text: text,
-    done: false
-  };
-
-  tasks.push(task);
-  justAddedId = task.id;
+  tasks.push({ id: Date.now(), text: text, done: false });
   taskInput.value = "";
   taskError.textContent = "";
   saveTasks();
   renderTasks();
-  taskInput.focus();
+  taskList.lastElementChild.classList.add("task-enter"); // slide-in animation
 }
 
-// Marks one task done or not done.
-function toggleTask(id) {
-  for (let i = 0; i < tasks.length; i++) {
-    if (tasks[i].id === id) {
-      tasks[i].done = !tasks[i].done;
-    }
-  }
-
+// Ticks or unticks a task.
+function toggleTask(task) {
+  task.done = !task.done;
   saveTasks();
   renderTasks();
 }
 
-// Fades a task out, then removes it from the list.
-function deleteTask(id, listItem) {
-  if (listItem.getAttribute("data-removing") === "true") {
-    return;
-  }
-
-  listItem.setAttribute("data-removing", "true");
-  listItem.classList.add("removing");
-
-  // Wait for the fade-out animation, then delete the task.
+// Fades a task out, then removes it.
+function deleteTask(id, item) {
+  item.classList.add("removing"); // fade-out animation
   setTimeout(function () {
-    const updated = [];
-
-    for (let i = 0; i < tasks.length; i++) {
-      if (tasks[i].id !== id) {
-        updated.push(tasks[i]);
-      }
-    }
-
-    tasks = updated;
+    // keep every task except the one with this id
+    tasks = tasks.filter(function (task) {
+      return task.id !== id;
+    });
     saveTasks();
     renderTasks();
-  }, 280);
+  }, 280); // wait for the animation to finish
 }
 
-// Builds one list row: checkbox, text, and delete button.
-function createTaskElement(task) {
-  const item = document.createElement("li");
-  item.className = "task-item";
-
-  if (task.id === justAddedId) {
-    item.classList.add("task-enter");
-  }
-
-  const checkbox = document.createElement("input");
-  checkbox.type = "checkbox";
-  checkbox.checked = task.done;
-  checkbox.addEventListener("change", function () {
-    toggleTask(task.id);
-  });
-
-  const text = document.createElement("span");
-  text.className = "task-text";
-  text.textContent = task.text;
-  if (task.done) {
-    text.classList.add("done");
-  }
-
-  const removeButton = document.createElement("button");
-  removeButton.type = "button";
-  removeButton.className = "delete-button";
-  removeButton.textContent = "Delete";
-  removeButton.addEventListener("click", function () {
-    deleteTask(task.id, item);
-  });
-
-  item.appendChild(checkbox);
-  item.appendChild(text);
-  item.appendChild(removeButton);
-  return item;
-}
-
-// Draws the whole to-do list again from the tasks array.
+// Draws the whole list again from the tasks array.
 function renderTasks() {
   taskList.innerHTML = "";
+  let left = 0; // tasks not done yet
 
-  for (let i = 0; i < tasks.length; i++) {
-    const item = createTaskElement(tasks[i]);
+  for (const task of tasks) {
+    const item = document.createElement("li");
+    item.className = "task-item";
+
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = task.done;
+    checkbox.addEventListener("change", function () {
+      toggleTask(task);
+    });
+
+    const text = document.createElement("span");
+    text.className = "task-text";
+    text.textContent = task.text;
+    if (task.done) {
+      text.classList.add("done");
+    } else {
+      left = left + 1;
+    }
+
+    const removeButton = document.createElement("button");
+    removeButton.className = "delete-button";
+    removeButton.textContent = "Delete";
+    removeButton.addEventListener("click", function () {
+      deleteTask(task.id, item);
+    });
+
+    item.append(checkbox, text, removeButton);
     taskList.appendChild(item);
   }
 
-  justAddedId = null;
-  updateTaskCount();
+  taskCountText.textContent = "Tasks left: " + left;
 }
 
-// Shows how many tasks are not checked off.
-function updateTaskCount() {
-  let left = 0;
-
-  for (let i = 0; i < tasks.length; i++) {
-    if (!tasks[i].done) {
-      left = left + 1;
-    }
-  }
-
-  let word = "tasks";
-  if (left === 1) {
-    word = "task";
-  }
-
-  taskCountText.textContent = left + " " + word + " left";
-}
-
-// ==============================
-// STORAGE
-// localStorage keeps strings in the browser after a refresh.
-// JSON.stringify turns our data into text. JSON.parse turns it back.
-// ==============================
-
-// Saves the to-do list.
-function saveTasks() {
-  localStorage.setItem("lockdin-tasks", JSON.stringify(tasks));
-}
-
-// Loads the to-do list. If nothing was saved, start with an empty list.
-function loadTasks() {
-  const saved = localStorage.getItem("lockdin-tasks");
-
-  if (!saved) {
-    tasks = [];
-    return;
-  }
-
-  tasks = JSON.parse(saved);
-}
-
-// Returns today's date as text, for example "2026-11-24".
-function getToday() {
-  const now = new Date();
-  const month = now.getMonth() + 1;
-  const day = now.getDate();
-  return now.getFullYear() + "-" + month + "-" + day;
-}
-
-// Saves today's focus-session count.
-function saveSessions() {
-  const data = {
-    date: getToday(),
-    count: sessionCount
-  };
-  localStorage.setItem("lockdin-sessions", JSON.stringify(data));
-}
-
-// Loads the session count. A count from another day is reset to zero.
-function loadSessions() {
-  const saved = localStorage.getItem("lockdin-sessions");
-  const today = getToday();
-
-  if (!saved) {
-    sessionCount = 0;
-    return;
-  }
-
-  const data = JSON.parse(saved);
-  if (data.date === today) {
-    sessionCount = data.count;
-  } else {
-    sessionCount = 0;
-    saveSessions();
-  }
-}
-
-// Saves "light" or "dark".
-function saveTheme(theme) {
-  localStorage.setItem("lockdin-theme", theme);
-}
-
-// Reads the saved theme. Light is used the first time.
-function loadTheme() {
-  const saved = localStorage.getItem("lockdin-theme");
-
-  if (saved === "dark") {
-    return "dark";
-  }
-  return "light";
-}
-
-// ==============================
-// THEME
-// ==============================
-
-// Applies light or dark colors and updates the toggle button.
+// ===== THEME =====
+// Applies "light" or "dark" and updates the button text.
 function applyTheme(theme) {
   document.body.setAttribute("data-theme", theme);
-
-  if (theme === "dark") {
-    themeButton.textContent = "Light mode";
-  } else {
-    themeButton.textContent = "Dark mode";
-  }
+  themeButton.textContent = theme === "dark" ? "Light mode" : "Dark mode";
 }
 
-// Flips between light and dark, then saves the choice.
+// Flips between light and dark, and saves the choice.
 function toggleTheme() {
-  const current = document.body.getAttribute("data-theme");
-
-  if (current === "dark") {
-    applyTheme("light");
-    saveTheme("light");
-  } else {
-    applyTheme("dark");
-    saveTheme("dark");
-  }
+  const newTheme = document.body.getAttribute("data-theme") === "dark" ? "light" : "dark";
+  applyTheme(newTheme);
+  localStorage.setItem("lockdin-theme", newTheme);
 }
 
-// ==============================
-// SETUP
-// Connects the buttons, then loads saved data and draws the page.
-// ==============================
-
-// Listens for clicks and the Enter key.
-function setupEvents() {
-  startButton.addEventListener("click", toggleTimer);
-  resetButton.addEventListener("click", resetTimer);
-  addButton.addEventListener("click", addTask);
-  themeButton.addEventListener("click", toggleTheme);
-
-  taskInput.addEventListener("keydown", function (event) {
-    if (event.key === "Enter") {
-      addTask();
-    }
+// ===== START THE APP =====
+startButton.addEventListener("click", toggleTimer);
+document.getElementById("reset-button").addEventListener("click", function () {
+  setMode(mode); // reloading the current mode = reset
+});
+document.getElementById("add-button").addEventListener("click", addTask);
+themeButton.addEventListener("click", toggleTheme);
+taskInput.addEventListener("keydown", function (event) {
+  if (event.key === "Enter") {
+    addTask();
+  }
+});
+for (const button of modeButtons) {
+  button.addEventListener("click", function () {
+    setMode(button.getAttribute("data-mode"));
   });
-
-  const modeButtons = document.querySelectorAll(".mode-button");
-  for (let i = 0; i < modeButtons.length; i++) {
-    modeButtons[i].addEventListener("click", function () {
-      const newMode = modeButtons[i].getAttribute("data-mode");
-      setMode(newMode);
-    });
-  }
 }
 
-// Starting point: load saved data, then show the timer and tasks.
-function startApp() {
-  loadTasks();
-  loadSessions();
-  applyTheme(loadTheme());
-  setupEvents();
-  updateModeButtons();
-  updateSessionText();
-  updateDisplay();
-  renderTasks();
+// Load saved data. "|| value" means: use this value if nothing was saved.
+tasks = JSON.parse(localStorage.getItem("lockdin-tasks")) || [];
+const savedSessions = JSON.parse(localStorage.getItem("lockdin-sessions"));
+if (savedSessions && savedSessions.date === new Date().toDateString()) {
+  sessionCount = savedSessions.count; // count only counts for today
 }
+applyTheme(localStorage.getItem("lockdin-theme") || "light");
 
-startApp();
+sessionCountText.textContent = "Focus sessions today: " + sessionCount;
+updateDisplay();
+renderTasks();

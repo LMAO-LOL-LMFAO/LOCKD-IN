@@ -1,73 +1,56 @@
-/* ==============================
-   Colors
+/* ===== COLORS =====
    Change these variables to restyle the app.
-   --accent is updated when the timer mode changes.
-   ============================== */
-
+   --accent changes with the timer mode (see data-mode below). */
 :root {
-  --bg-top: #f7f2ea;
-  --bg-bottom: #e4eef8;
+  --bg1: #f7f2ea;
+  --bg2: #e4eef8;
   --card: #ffffff;
   --text: #1d2430;
   --muted: #5d6b7c;
   --line: #e6ebf2;
-  --track: #e7edf4;
-  --input: #f7f9fc;
-  --shadow: 0 18px 40px rgba(40, 55, 80, 0.12);
+  --input: #f2f5fa;
   --focus: #e25b4a;
   --short: #2f9e6b;
   --long: #3b74e0;
   --accent: var(--focus);
-  --accent-soft: rgba(226, 91, 74, 0.14);
 }
 
+/* Dark theme: same variables, new values. */
 body[data-theme="dark"] {
-  --bg-top: #232838;
-  --bg-bottom: #141824;
+  --bg1: #232838;
+  --bg2: #141824;
   --card: #262b3c;
   --text: #eef2f8;
   --muted: #a9b3c4;
   --line: #363d52;
-  --track: #343b50;
   --input: #1c2130;
-  --shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
 }
 
-body[data-mode="focus"] {
-  --accent: var(--focus);
-  --accent-soft: rgba(226, 91, 74, 0.16);
-}
+/* JavaScript sets data-mode on the body; these rules pick the accent colour. */
+body[data-mode="focus"] { --accent: var(--focus); }
+body[data-mode="short"] { --accent: var(--short); }
+body[data-mode="long"] { --accent: var(--long); }
 
-body[data-mode="short"] {
-  --accent: var(--short);
-  --accent-soft: rgba(47, 158, 107, 0.16);
-}
-
-body[data-mode="long"] {
-  --accent: var(--long);
-  --accent-soft: rgba(59, 116, 224, 0.16);
-}
-
-/* ==============================
-   Page layout
-   ============================== */
-
-* {
-  box-sizing: border-box;
-}
+/* ===== PAGE ===== */
+* { box-sizing: border-box; }
 
 body {
   margin: 0;
   min-height: 100vh;
-  padding: 32px 16px 48px;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  padding: 32px 16px;
+  font-family: system-ui, sans-serif;
   color: var(--text);
-  background: linear-gradient(160deg, var(--bg-top), var(--bg-bottom));
-  transition: background 0.4s ease, color 0.4s ease;
+  background: linear-gradient(160deg, var(--bg1), var(--bg2));
+  transition: background 0.4s;
 }
 
+h1, h2, p { margin: 0; }
+h1 { font-size: 1.8rem; }
+
+.tagline, #task-count, #mode-label, .session-count, .save-note { color: var(--muted); }
+
 .app {
-  width: min(440px, 100%);
+  max-width: 440px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -78,41 +61,31 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
-}
-
-h1 {
-  margin: 0;
-  font-size: 1.8rem;
-  letter-spacing: -0.03em;
-}
-
-h2 {
-  margin: 0;
-  font-size: 1.15rem;
-}
-
-.tagline,
-.save-note,
-.session-count,
-#task-count,
-#mode-label {
-  margin: 0;
-  color: var(--muted);
 }
 
 .card {
   background: var(--card);
   border-radius: 24px;
-  box-shadow: var(--shadow);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
   padding: 22px;
-  transition: background 0.4s ease, box-shadow 0.4s ease;
+  transition: background 0.4s;
 }
 
-/* ==============================
-   Timer
-   ============================== */
+/* Every button starts with this look; later rules change parts of it. */
+button {
+  border: 0;
+  border-radius: 12px;
+  padding: 10px 14px;
+  font: inherit;
+  color: var(--text);
+  background: var(--input);
+  cursor: pointer;
+  transition: transform 0.15s, background 0.3s;
+}
+button:hover { transform: translateY(-1px); }
+button:focus-visible, input:focus { outline: 2px solid var(--accent); }
 
+/* ===== TIMER ===== */
 .modes {
   display: flex;
   gap: 6px;
@@ -121,38 +94,16 @@ h2 {
   background: var(--input);
 }
 
-.mode-button,
-#theme-button,
-#reset-button,
-#add-button,
-.delete-button {
-  border: 0;
-  cursor: pointer;
-  font: inherit;
-  border-radius: 12px;
-  transition: background 0.25s ease, color 0.25s ease, transform 0.15s ease, box-shadow 0.2s ease;
-}
-
 .mode-button {
   flex: 1;
-  padding: 10px 6px;
+  padding: 10px 4px;
   background: transparent;
   color: var(--muted);
 }
 
-.mode-button.active {
+.mode-button.active, #start-button {
   background: var(--accent);
   color: #ffffff;
-  box-shadow: 0 6px 14px rgba(30, 40, 70, 0.12);
-}
-
-.mode-button:hover,
-#theme-button:hover,
-#reset-button:hover,
-#add-button:hover,
-.delete-button:hover,
-#start-button:hover {
-  transform: translateY(-1px);
 }
 
 .ring-wrap {
@@ -161,31 +112,20 @@ h2 {
   margin: 22px auto 8px;
 }
 
-.ring {
-  display: block;
-  width: 100%;
-  height: auto;
-}
+.ring-wrap svg { display: block; width: 100%; }
 
-.ring-track,
-#progress-ring {
-  fill: none;
-  stroke-width: 10;
-}
-
-.ring-track {
-  stroke: var(--track);
-}
+circle { fill: none; stroke-width: 10; }
+.ring-track { stroke: var(--line); }
 
 #progress-ring {
   stroke: var(--accent);
   stroke-linecap: round;
-  /* Start the ring at the top instead of the right side. */
-  transform: rotate(-90deg);
+  transform: rotate(-90deg);       /* start the ring at the top */
   transform-origin: 110px 110px;
-  transition: stroke-dashoffset 0.35s linear, stroke 0.4s ease;
+  transition: stroke-dashoffset 0.35s linear, stroke 0.4s;
 }
 
+/* The time sits on top of the ring, in the middle. */
 .time-block {
   position: absolute;
   inset: 0;
@@ -196,129 +136,49 @@ h2 {
 }
 
 #time-display {
-  margin: 0;
   font-size: 3.2rem;
   font-weight: 700;
-  letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
 }
 
-#mode-label {
-  margin-top: 2px;
-  font-size: 0.95rem;
-}
-
-.controls {
-  display: flex;
-  gap: 10px;
-  margin-top: 8px;
-}
-
-#start-button,
-#reset-button,
-#add-button,
-#theme-button {
-  font: inherit;
-  cursor: pointer;
-}
-
-#start-button {
-  flex: 1;
-  border: 0;
-  border-radius: 14px;
-  padding: 12px 16px;
-  background: var(--accent);
-  color: #ffffff;
-  font-size: 1rem;
-  font-weight: 600;
-  transition: background 0.35s ease, transform 0.15s ease;
-}
-
-#reset-button,
-#theme-button,
-#add-button {
-  background: var(--input);
-  color: var(--text);
-}
-
-#reset-button {
-  padding: 12px 18px;
-}
-
-#theme-button {
-  padding: 10px 14px;
-}
-
-.session-count {
-  margin-top: 14px;
-  text-align: center;
-  font-size: 0.95rem;
-}
+.controls { display: flex; gap: 10px; margin-top: 8px; }
+#start-button { flex: 1; font-weight: 600; }
+.session-count { margin-top: 14px; text-align: center; }
 
 .message {
   display: none;
-  margin: 12px 0 0;
+  margin-top: 12px;
   padding: 12px;
   border-radius: 12px;
   text-align: center;
-  background: var(--accent-soft);
+  background: var(--input);
 }
+.message.show { display: block; }
 
-.message.show {
-  display: block;
-}
-
-/* ==============================
-   Tasks
-   ============================== */
-
+/* ===== TASKS ===== */
 .task-header {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  gap: 12px;
   margin-bottom: 14px;
 }
 
-.task-form {
-  display: flex;
-  gap: 8px;
-}
+.task-form { display: flex; gap: 8px; }
 
 #task-input {
   flex: 1;
   min-width: 0;
+  padding: 12px;
   border: 1px solid var(--line);
   border-radius: 12px;
-  padding: 12px;
   font: inherit;
   color: var(--text);
   background: var(--input);
 }
 
-#task-input:focus,
-button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
+.task-error { min-height: 1.2em; margin-top: 8px; color: var(--focus); font-size: 0.9rem; }
 
-#add-button {
-  padding: 12px 16px;
-  font-weight: 600;
-}
-
-.task-error {
-  min-height: 1.2em;
-  margin: 8px 0 0;
-  color: var(--focus);
-  font-size: 0.9rem;
-}
-
-#task-list {
-  list-style: none;
-  margin: 8px 0 0;
-  padding: 0;
-}
+#task-list { list-style: none; margin: 8px 0 0; padding: 0; }
 
 .task-item {
   display: flex;
@@ -328,138 +188,40 @@ button:focus-visible {
   border-top: 1px solid var(--line);
 }
 
-.task-item input {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--accent);
-}
+.task-item input { width: 18px; height: 18px; accent-color: var(--accent); }
+.task-text { flex: 1; word-break: break-word; }
+.task-text.done { color: var(--muted); text-decoration: line-through; }
+.delete-button { padding: 6px 10px; background: transparent; color: var(--muted); }
+.save-note { margin-top: 12px; font-size: 0.85rem; }
 
-.task-text {
-  flex: 1;
-  word-break: break-word;
-}
+/* ===== ANIMATIONS =====
+   "from" only: the animation starts here and ends at the normal style. */
+.task-enter { animation: slideIn 0.35s; }
+.removing { animation: fadeOut 0.28s forwards; }
+@keyframes slideIn { from { opacity: 0; transform: translateY(-8px); } }
+@keyframes fadeOut { to { opacity: 0; transform: translateX(16px); } }
 
-.task-text.done {
-  color: var(--muted);
-  text-decoration: line-through;
-}
-
-.delete-button {
-  padding: 6px 10px;
-  background: transparent;
-  color: var(--muted);
-}
-
-.delete-button:hover {
-  color: var(--focus);
-  background: var(--accent-soft);
-}
-
-.save-note {
-  margin-top: 12px;
-  font-size: 0.85rem;
-}
-
-/* ==============================
-   Animations
-   ============================== */
-
-.task-enter {
-  animation: slideIn 0.35s ease;
-}
-
-.removing {
-  animation: fadeOut 0.28s ease forwards;
-}
-
-@keyframes slideIn {
-  from {
-    opacity: 0;
-    transform: translateY(-8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes fadeOut {
-  to {
-    opacity: 0;
-    transform: translateX(16px);
-  }
-}
-
-/* ==============================
-   Small screens
-   ============================== */
-
-@media (max-width: 480px) {
-  body {
-    padding: 18px 12px 32px;
-  }
-
-  .card {
-    padding: 16px;
-    border-radius: 20px;
-  }
-
-  h1 {
-    font-size: 1.5rem;
-  }
-
-  #time-display {
-    font-size: 2.7rem;
-  }
-
-  .mode-button {
-    font-size: 0.82rem;
-    padding: 9px 4px;
-  }
-}
-/* ==============================
-   About Pomodoro (dropdown)
-   ============================== */
-
+/* ===== "WHAT IS POMODORO?" DROPDOWN ===== */
 .about {
-  background: var(--card);
-  border-radius: 16px;
-  box-shadow: var(--shadow);
   padding: 14px 18px;
-  transition: background 0.4s ease, box-shadow 0.4s ease;
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
 }
+.about summary { cursor: pointer; font-weight: 600; }
+.about p { margin-top: 12px; color: var(--muted); font-size: 0.92rem; line-height: 1.5; }
+.about a { color: var(--accent); }
 
-.about summary {
-  cursor: pointer;
-  font-weight: 600;
-}
-
-.about p {
-  margin: 12px 0 0;
-  color: var(--muted);
-  font-size: 0.92rem;
-  line-height: 1.55;
-}
-
-.about a {
-  color: var(--accent);
-}
-
-.about-source {
-  font-size: 0.8rem !important;
-}
-
-/* Fade in the text when the dropdown opens (reuses the slideIn animation) */
-.about[open] p {
-  animation: slideIn 0.35s ease;
-}
-
-/* On wide screens, pin the dropdown to the left side of the page */
+/* On wide screens, pin the dropdown to the left side of the page. */
 @media (min-width: 1100px) {
-  .about {
-    position: fixed;
-    top: 32px;
-    left: 32px;
-    width: 280px;
-  }
+  .about { position: fixed; top: 32px; left: 32px; width: 280px; }
+}
+
+/* ===== SMALL SCREENS ===== */
+@media (max-width: 480px) {
+  body { padding: 18px 12px; }
+  .card { padding: 16px; }
+  h1 { font-size: 1.5rem; }
+  #time-display { font-size: 2.7rem; }
+  .mode-button { font-size: 0.85rem; }
 }
